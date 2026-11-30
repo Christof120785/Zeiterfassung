@@ -2,8 +2,9 @@
 
 // ---------- Version ----------
 // Bei jeder Änderung: APP_VERSION, version.json und CHANGES aktualisieren.
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.9.0';
 const CHANGES = [
+  ['1.9.0', '30.11.2026', 'Hinweis auf der Startseite, wenn an Arbeitstagen keine Zeit eingetragen ist'],
   ['1.8.0', '17.11.2026', 'Zeit nachbuchen: +15 min, +30 min, −15 min per Knopfdruck auf der Startseite'],
   ['1.7.0', '11.11.2026', 'OneDrive-Status oben auf Heute und Woche sichtbar'],
   ['1.6.1', '26.10.2026', 'Schnellwahl um 8,5 h ergänzt'],
@@ -363,12 +364,25 @@ function renderToday() {
   const wk = range(iso(mondayOf(now)), iso(addDays(mondayOf(now), 6)));
   const bal = balance();
 
+  // Arbeitstage der letzten 14 Tage ohne Eintrag (und heute ab 18 Uhr)
+  const missing = [];
+  for (let i = 14; i >= 0; i--) {
+    const mk = iso(addDays(now, -i));
+    if (mk < accountStart() || state.days[mk] || !targetMin(mk)) continue;
+    if (i === 0 && now.getHours() < 18) continue;
+    missing.push(mk);
+  }
+  const missingCard = missing.length ? `<section class="card" style="border-color:var(--stop)">
+      <h2 style="color:var(--stop)">Keine Arbeitszeit eingetragen</h2>
+      <div class="chips">${missing.map(mk => `<button class="chip" data-edit="${mk}">${mk === k ? 'Heute' : `${WD[parse(mk).getDay()]} ${shortDate(parse(mk))}`}</button>`).join('')}</div>
+    </section>` : '';
   const importCard = seedAvailable && !Object.keys(state.days).some(x => x < k)
     ? `<section class="card"><h2>Excel-Daten</h2><p style="margin:0 0 10px">Deine Zeiten aus der Excel 2026 sind bereit zur Übernahme.</p>
         <button class="btn primary block" data-act="seed">Excel-Daten 2026 übernehmen</button></section>` : '';
   $('#view').innerHTML = `
     ${typeof Sync !== 'undefined' ? Sync.badgeHtml() : ''}
     ${importCard}
+    ${missingCard}
     <section class="card clock">${clock}</section>
     <section class="card">
       <h2>Zeit nachbuchen</h2>
